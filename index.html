@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مكتب نائب رئيس الوزراء | منظومة دليل الاتصالات والعجلات (سحابي)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- شاشة إعداد الاتصال بـ Supabase (تظهر إذا لم يتم وضع المفاتيح بعد) -->
+  <div id="setupScreen" class="login-overlay hidden">
+    <div class="login-card" style="max-width: 480px;">
+      <div class="login-header">
+        <div class="emblem">☁️</div>
+        <h2>إعداد الربط السحابي (Supabase SQL)</h2>
+        <p>أدخل بيانات مشروعك في Supabase لربط جميع الحاسبات والموبايلات</p>
+      </div>
+      <form id="setupForm" class="login-body">
+        <div class="form-group">
+          <label>رابط المشروع (Project URL)</label>
+          <input type="url" id="sbUrlInput" dir="ltr" placeholder="https://xxxxxxxxxxxx.supabase.co" required />
+        </div>
+        <div class="form-group">
+          <label>مفتاح الوصول العام (Anon / Public Key)</label>
+          <input type="text" id="sbKeyInput" dir="ltr" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." required />
+        </div>
+        <button type="submit" class="btn btn-navy btn-block">حفظ والاتصال بقاعدة البيانات</button>
+        <div class="login-hint">
+          ملاحظة: يمكنك أيضاً تثبيت هذه البيانات داخل ملف <b>config.js</b> لكي لا يحتاج الموظفون لإدخالها.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- شاشة تسجيل الدخول -->
+  <div id="loginScreen" class="login-overlay hidden">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="emblem">🏛️</div>
+        <h2>جمهورية العراق</h2>
+        <h3>مكتب نائب رئيس الوزراء</h3>
+        <p>منظومة دليل الاتصالات والعجلات (متصل سحابياً)</p>
+      </div>
+      <form id="loginForm" class="login-body">
+        <div class="form-group">
+          <label for="loginUser">اسم المستخدم</label>
+          <input type="text" id="loginUser" value="admin" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="loginPass">كلمة المرور</label>
+          <input type="password" id="loginPass" value="1234" required autocomplete="current-password" />
+        </div>
+        <div id="loginError" class="error-msg hidden">اسم المستخدم أو كلمة المرور غير صحيحة</div>
+        <button type="submit" id="btnLoginSubmit" class="btn btn-navy btn-block">تسجيل الدخول</button>
+        <div class="login-hint">
+          <span>المدير: <b>admin</b> / <b>1234</b></span> |
+          <span>الموظف: <b>user</b> / <b>1234</b></span>
+          <br />
+          <a href="#" id="linkResetConfig" style="color:#0284c7; font-size:11px;">إعدادات الاتصال بالسحابة</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- الواجهة الرئيسية للنظام -->
+  <div id="appContainer" class="hidden">
+    <header class="top-navbar no-print">
+      <div class="brand">
+        <span class="brand-icon">🏛️</span>
+        <div>
+          <h1>مكتب نائب رئيس الوزراء</h1>
+          <small>منظومة دليل الاتصالات والعجلات | متصل بقاعدة بيانات Supabase SQL 🟢</small>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <span id="userBadge" class="user-badge"></span>
+        <button id="btnRefreshCloud" class="btn btn-outline-light btn-sm">🔄 تحديث</button>
+        <button id="btnChangePass" class="btn btn-outline-light btn-sm">كلمة المرور</button>
+        <button id="btnLogout" class="btn btn-danger btn-sm">خروج</button>
+      </div>
+    </header>
+
+    <main class="container no-print">
+      <!-- بطاقات الملخصات الإحصائية -->
+      <section class="kpi-grid">
+        <div class="kpi-card border-navy">
+          <span class="kpi-title">إجمالي السجلات</span>
+          <strong id="kpiTotal" class="kpi-value text-navy">0</strong>
+          <small>موظف ومسؤول في القاعدة السحابية</small>
+        </div>
+        <div class="kpi-card border-blue">
+          <span class="kpi-title">الوزارات والجهات</span>
+          <strong id="kpiMinistries" class="kpi-value text-blue">0</strong>
+          <small>جهة حكومية مسجلة</small>
+        </div>
+        <div class="kpi-card border-gold">
+          <span class="kpi-title">العجلات المسجلة</span>
+          <strong id="kpiCars" class="kpi-value text-gold">0</strong>
+          <small>عجلة رسمية مسجلة</small>
+        </div>
+        <div class="kpi-card border-green">
+          <span class="kpi-title">إضافات اليوم</span>
+          <strong id="kpiToday" class="kpi-value text-green">+0</strong>
+          <small>سجل مضاف بتاريخ اليوم</small>
+        </div>
+      </section>
+
+      <!-- بطاقة إدخال وتعديل البيانات -->
+      <section class="card form-section">
+        <div class="card-header">
+          <h2>بطاقة إدخال وتحديث البيانات</h2>
+          <span id="editModeBadge" class="badge-edit hidden">وضع التعديل نشط</span>
+        </div>
+        <form id="recordForm">
+          <input type="hidden" id="recordId" />
+          <div class="inputs-grid">
+            <div class="form-group">
+              <label>الاسم الكامل *</label>
+              <input type="text" id="fullName" placeholder="مثال: د. أحمد عبد الحسين الكناني" required />
+            </div>
+            <div class="form-group">
+              <label>المسمى الوظيفي</label>
+              <input type="text" id="jobTitle" placeholder="مثال: مدير عام الدائرة القانونية" />
+            </div>
+            <div class="form-group">
+              <label>الجهة / الوزارة</label>
+              <input type="text" id="ministry" list="ministriesDatalist" placeholder="مثال: الأمانة العامة لمجلس الوزراء" />
+              <datalist id="ministriesDatalist"></datalist>
+            </div>
+            <div class="form-group">
+              <label>رقم الهاتف الأول</label>
+              <input type="tel" id="phone1" dir="ltr" placeholder="07701234567" />
+            </div>
+            <div class="form-group">
+              <label>رقم الهاتف الثاني</label>
+              <input type="tel" id="phone2" dir="ltr" placeholder="07809876543" />
+            </div>
+            <div class="form-group">
+              <label>رقم العجلة</label>
+              <input type="text" id="carNumber" placeholder="مثال: 12345 بغداد / حكومية" />
+            </div>
+          </div>
+
+          <div class="actions-bar">
+            <div class="actions-right">
+              <button type="submit" id="btnSave" class="btn btn-green">➕ إضافة سجل</button>
+              <button type="button" id="btnCancelEdit" class="btn btn-secondary hidden">إلغاء التعديل</button>
+              <button type="button" id="btnClear" class="btn btn-secondary">تفريغ الحقول</button>
+            </div>
+            <div class="actions-left">
+              <button type="button" id="btnOpenReport" class="btn btn-gold">🖨️ معاينة وطباعة تقرير رسمي</button>
+              <button type="button" id="btnExportExcel" class="btn btn-emerald">📊 تصدير Excel</button>
+              <button type="button" id="btnBackupJson" class="btn btn-navy">💾 نسخة احتياطية</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- شريط البحث والفلترة والجدول -->
+      <section class="card table-section">
+        <div class="filter-bar">
+          <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 بحث سريع بالاسم، المسمى، الوزارة، رقم الهاتف، أو رقم العجلة..." />
+          </div>
+          <div class="filter-select">
+            <select id="ministryFilter">
+              <option value="">كل الوزارات والجهات</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="loadingIndicator" class="loading-bar hidden">جاري مزامنة البيانات مع السحابة...</div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:50px">ت</th>
+                <th>الاسم الكامل</th>
+                <th>المسمى الوظيفي</th>
+                <th>الجهة / الوزارة</th>
+                <th>رقم الهاتف الأول</th>
+                <th>رقم الهاتف الثاني</th>
+                <th>رقم العجلة</th>
+                <th style="width:140px">الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTbody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="tableCount">عدد السجلات المعروضة: 0</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- نافذة معاينة وطباعة التقارير الرسمية -->
+    <div id="reportModal" class="report-modal hidden">
+      <div class="report-toolbar no-print">
+        <div class="toolbar-controls">
+          <label>تصفية التقرير حسب الوزارة:</label>
+          <select id="reportMinistryFilter">
+            <option value="">الكل (جميع الوزارات والجهات)</option>
+          </select>
+          <input type="text" id="reportSearchInput" placeholder="بحث داخل التقرير..." />
+        </div>
+        <div class="toolbar-buttons">
+          <button type="button" onclick="window.print()" class="btn btn-gold">🖨️ طباعة / حفظ PDF</button>
+          <button type="button" id="btnCloseReport" class="btn btn-danger">✖ إغلاق المعاينة</button>
+        </div>
+      </div>
+
+      <div class="a4-sheet-wrapper">
+        <div class="a4-page" id="printableReport">
+          <div class="official-header">
+            <div class="header-right">
+              <div>جمهورية العراق</div>
+              <div>رئاسة الوزراء</div>
+              <div>مكتب نائب رئيس الوزراء</div>
+              <div>قسم الاتصالات والمتابعة</div>
+            </div>
+            <div class="header-center">
+              <div class="official-crest">🏛️</div>
+            </div>
+            <div class="header-left">
+              <div>التاريخ: <span id="rptDate"></span></div>
+              <div>العدد: م.ن.و / <span id="rptDocNum"></span></div>
+              <div>المرفقات: كشف بيانات</div>
+            </div>
+          </div>
+
+          <hr class="official-divider" />
+          <h2 id="rptTitle" class="official-title">كشف بيانات الموظفين والهواتف والعجلات الرسمية</h2>
+
+          <table class="official-table">
+            <thead>
+              <tr>
+                <th style="width:40px">ت</th>
+                <th>الاسم الكامل</th>
+                <th>المسمى الوظيفي</th>
+                <th>الجهة / الوزارة</th>
+                <th>رقم الهاتف الأول</th>
+                <th>رقم الهاتف الثاني</th>
+                <th>رقم العجلة</th>
+              </tr>
+            </thead>
+            <tbody id="reportTbody"></tbody>
+          </table>
+
+          <div class="official-footer">
+            <div class="notes">
+              <strong>ملاحظات:</strong> يتم تحديث هذا الكشف دورياً بالتنسيق مع قسم الاتصالات.
+            </div>
+            <div class="signature-box">
+              <div>توقيع مدير المكتب / القسم المختص</div>
+              <div class="sig-line">........................................</div>
+            </div>
+          </div>
+          <div class="confidential-note">سري وشخصي - للاستخدام الرسمي فقط</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تغيير كلمة المرور -->
+  <div id="passModal" class="modal-backdrop hidden no-print">
+    <div class="modal-box">
+      <h3>تغيير كلمة المرور</h3>
+      <div class="form-group">
+        <label>كلمة المرور الجديدة</label>
+        <input type="password" id="newPasswordInput" placeholder="أدخل كلمة المرور الجديدة" />
+      </div>
+      <div class="modal-actions">
+        <button id="btnSavePass" class="btn btn-navy">حفظ</button>
+        <button id="btnCancelPass" class="btn btn-secondary">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
